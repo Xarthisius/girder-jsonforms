@@ -7,6 +7,7 @@ and model-level modules (pytest-girder's plugin loading is process-global).
 import json
 
 import pytest
+from bson import ObjectId
 from girder.constants import AccessType
 from pytest_girder.assertions import assertStatus, assertStatusOk
 
@@ -157,3 +158,158 @@ class TestSampleIdInTheListResponse:
 
         assertStatusOk(resp)
         assert [d["igsn"] for d in resp.json] == [batch["igsn"]]
+
+
+@pytest.mark.plugin("sample_tracker")
+@pytest.mark.plugin("wholetale")
+@pytest.mark.plugin("jsonforms")
+class TestBatchTreeListing:
+    """Paging through parents and expanding children one level at a time."""
+
+    def test_top_level_leaves_out_the_children(self, server, admin, batch):
+        resp = lookup(server, admin, topLevel=True, limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [batch["igsn"]]
+
+    def test_parent_id_lists_its_direct_children(self, server, admin, batch):
+        resp = lookup(server, admin, parentId=batch["_id"], limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [
+            f"{batch['igsn']}-001",
+            f"{batch['igsn']}-002",
+            f"{batch['igsn']}-003",
+        ]
+
+    def test_grandchildren_stay_under_their_own_parent(self, server, admin, batch):
+        child = DepositionModel().findOne({"igsn": f"{batch['igsn']}-002"})
+        resp = server.request(
+            path=f"/deposition/{child['_id']}/split",
+            method="POST",
+            user=admin,
+            params={"batch": 2},
+        )
+        assertStatusOk(resp)
+
+        children = lookup(server, admin, parentId=batch["_id"], childCount=True)
+        grandchildren = lookup(server, admin, parentId=child["_id"], limit=0)
+
+        assertStatusOk(children)
+        assert {d["igsn"]: d["childCount"] for d in children.json} == {
+            f"{batch['igsn']}-001": 0,
+            f"{batch['igsn']}-002": 2,
+            f"{batch['igsn']}-003": 0,
+        }
+        assertStatusOk(grandchildren)
+        assert [d["igsn"] for d in grandchildren.json] == [
+            f"{batch['igsn']}-002-001",
+            f"{batch['igsn']}-002-002",
+        ]
+
+    def test_child_count_is_opt_in(self, server, admin, batch):
+        plain = lookup(server, admin, igsn=batch["igsn"])
+        counted = lookup(server, admin, igsn=batch["igsn"], childCount=True)
+
+        assertStatusOk(plain)
+        assert "childCount" not in plain.json[0]
+        assertStatusOk(counted)
+        assert counted.json[0]["childCount"] == 3
+
+    def test_child_count_only_counts_readable_children(
+        self, server, admin, user, batch
+    ):
+        deposition = DepositionModel().load(batch["_id"], force=True)
+        DepositionModel().setUserAccess(deposition, user, AccessType.READ, save=True)
+
+        resp = lookup(server, user, igsn=batch["igsn"], childCount=True)
+
+        assertStatusOk(resp)
+        assert resp.json[0]["childCount"] == 0
+
+    def test_top_level_and_parent_id_together_are_rejected(
+        self, server, admin, batch
+    ):
+        resp = lookup(server, admin, topLevel=True, parentId=batch["_id"])
+
+        assertStatus(resp, 400)
+        assert "not both" in resp.json["message"]
+
+    def test_a_malformed_parent_id_is_rejected(self, server, admin, batch):
+        resp = lookup(server, admin, parentId="nope")
+
+        assertStatus(resp, 400)
+        assert "Invalid parentId" in resp.json["message"]
+
+    def test_child_count_keeps_the_total_count_header(self, server, admin, batch):
+        resp = lookup(server, admin, topLevel=True, childCount=True, limit=1)
+
+        assertStatusOk(resp)
+        assert int(resp.headers["Girder-Total-Count"]) == 1
+
+    def test_children_of_a_deleted_parent_surface_at_the_top(
+        self, server, admin, batch
+    ):
+        """Deleting a deposition leaves its children behind; they must stay reachable."""
+        DepositionModel().collection.delete_one({"_id": ObjectId(batch["_id"])})
+
+        resp = lookup(server, admin, topLevel=True, limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [
+            f"{batch['igsn']}-001",
+            f"{batch['igsn']}-002",
+            f"{batch['igsn']}-003",
+        ]
+
+    def test_a_child_whose_parent_is_below_the_level_surfaces_at_the_top(
+        self, server, admin, user, batch
+    ):
+        """E.g. a user who can only write a parent owns the child they split off it."""
+        parent = DepositionModel().load(batch["_id"], force=True)
+        DepositionModel().setUserAccess(parent, user, AccessType.WRITE, save=True)
+        child = DepositionModel().findOne({"igsn": f"{batch['igsn']}-002"})
+        DepositionModel().setUserAccess(child, user, AccessType.ADMIN, save=True)
+
+        owned = lookup(server, user, topLevel=True, level=AccessType.ADMIN, limit=0)
+        readable = lookup(server, user, topLevel=True, level=AccessType.READ, limit=0)
+
+        assertStatusOk(owned)
+        assert [d["igsn"] for d in owned.json] == [child["igsn"]]
+        # Where the parent is visible, the child is reached by expanding it.
+        assertStatusOk(readable)
+        assert [d["igsn"] for d in readable.json] == [batch["igsn"]]
+
+    def test_top_level_narrows_a_search(self, server, admin, batch):
+        resp = lookup(server, admin, q=batch["igsn"], topLevel=True, limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [batch["igsn"]]
+
+    def test_a_match_whose_parent_does_not_match_surfaces_at_the_top(
+        self, server, admin, batch
+    ):
+        """The parent is not listed, so expanding it cannot be the way in."""
+        resp = lookup(server, admin, q="-002", topLevel=True, limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [f"{batch['igsn']}-002"]
+
+    def test_an_empty_search_is_no_filter(self, server, admin, batch):
+        resp = lookup(server, admin, q="", topLevel=True, limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [batch["igsn"]]
+
+    def test_sample_id_honours_the_tree_options(self, server, admin, batch):
+        counted = lookup(server, admin, sampleId=batch["sampleId"], childCount=True)
+        children = lookup(
+            server, admin, sampleId=batch["sampleId"], parentId=batch["_id"]
+        )
+
+        assertStatusOk(counted)
+        assert [(d["igsn"], d["childCount"]) for d in counted.json] == [
+            (batch["igsn"], 3)
+        ]
+        assertStatusOk(children)
+        assert children.json == []

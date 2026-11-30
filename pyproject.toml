@@ -18,12 +18,12 @@ classifiers = [
     "Programming Language :: Python :: 3",
 ]
 dependencies = [
-    "girder>=5.0.18",
-    "girder-worker>=5.0.18",
+    "girder>=5.0.24",
+    "girder-worker>=5.0.24",
     "girder-wholetale>=2.0.13",
-    "girder-jobs>=5.0.18",
+    "girder-jobs>=5.0.24",
     "girder-sample-tracker>=2.0.0",  # Required for the sample tracker to test JSONForms
-    "girder-oauth>=5.0.18",
+    "girder-oauth>=5.0.24",
     "jsondiff",
     "pandas",
     "openpyxl",
