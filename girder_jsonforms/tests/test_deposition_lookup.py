@@ -286,6 +286,21 @@ class TestBatchTreeListing:
         assertStatusOk(resp)
         assert [d["igsn"] for d in resp.json] == [batch["igsn"]]
 
+    def test_a_match_whose_parent_does_not_match_surfaces_at_the_top(
+        self, server, admin, batch
+    ):
+        """The parent is not listed, so expanding it cannot be the way in."""
+        resp = lookup(server, admin, q="-002", topLevel=True, limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [f"{batch['igsn']}-002"]
+
+    def test_an_empty_search_is_no_filter(self, server, admin, batch):
+        resp = lookup(server, admin, q="", topLevel=True, limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [batch["igsn"]]
+
     def test_sample_id_honours_the_tree_options(self, server, admin, batch):
         counted = lookup(server, admin, sampleId=batch["sampleId"], childCount=True)
         children = lookup(

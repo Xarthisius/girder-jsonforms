@@ -106,6 +106,7 @@ var DepositionListWidget = View.extend({
         // depositionId -> {children, total, open, loading}; survives
         // re-renders, cleared whenever the top-level page changes.
         this.expandedStates = {};
+        this.depositionsById = {};
 
         this.pageSizes = [25, 50, 100, 250, 500, 1000];
         this.regexFilterRequest = null;
@@ -173,6 +174,9 @@ var DepositionListWidget = View.extend({
     _onDataChange: function () {
         this.depositionCheckedStates = {};
         this.expandedStates = {};
+        // Every loaded deposition, top-level or child, by id.
+        this.depositionsById = {};
+        this.collection.forEach((deposition) => { this.depositionsById[deposition.id] = deposition; });
         this._renderData();
     },
 
@@ -236,13 +240,8 @@ var DepositionListWidget = View.extend({
         });
     },
 
-    _findDeposition: function (depositionId) {
-        const row = _.find(this._visibleRows(), (r) => r.deposition && r.deposition.id === depositionId);
-        return row && row.deposition;
-    },
-
     _fetchChildren: function (depositionId) {
-        const parent = this._findDeposition(depositionId);
+        const parent = this.depositionsById[depositionId];
         if (!parent) {
             return;
         }
@@ -250,6 +249,9 @@ var DepositionListWidget = View.extend({
         if (!state) {
             state = this.expandedStates[depositionId] = {
                 children: [],
+                // Advanced by what each page returned, not by what was kept,
+                // so a page made up only of repeats still makes progress.
+                offset: 0,
                 total: parent.get('childCount') || 0,
                 open: true,
                 loading: false
@@ -268,7 +270,7 @@ var DepositionListWidget = View.extend({
                 childCount: true,
                 level: this.collection.level,
                 limit: CHILD_PAGE_SIZE,
-                offset: state.children.length,
+                offset: state.offset,
                 sort: 'igsn',
                 sortdir: SORT_ASC
             }
@@ -277,15 +279,36 @@ var DepositionListWidget = View.extend({
             if (this.expandedStates[depositionId] !== state) {
                 return;
             }
-            state.children = state.children.concat(
-                list.map((attrs) => new this.collection.model(attrs)));
+            state.loading = false;
+            state.offset += list.length;
+            // Pages are by offset, so a child added earlier in IGSN order
+            // since the last page shifts one already shown into this one.
+            // (One removed would instead be skipped; only drafts can be
+            // deleted, so that is left alone.)
+            list.forEach((attrs) => {
+                if (!this.depositionsById[attrs._id]) {
+                    const child = new this.collection.model(attrs);
+                    this.depositionsById[child.id] = child;
+                    state.children.push(child);
+                }
+            });
             // The parent's childCount is from when the page loaded; children
             // may have been added or removed since, so trust the live total.
             const total = parseInt(xhr.getResponseHeader('girder-total-count'), 10);
             state.total = isNaN(total) ? state.children.length : total;
             parent.set('childCount', state.total, {silent: true});
-        }).always(() => {
+            this._renderData();
+        }).fail(() => {
+            if (this.expandedStates[depositionId] !== state) {
+                return;
+            }
+            // restRequest has already alerted. Don't leave a "Show more"
+            // row hanging under nothing: a first page that failed collapses
+            // the parent again, so clicking the arrow retries.
             state.loading = false;
+            if (!state.children.length) {
+                delete this.expandedStates[depositionId];
+            }
             this._renderData();
         });
     },
@@ -355,8 +378,9 @@ var DepositionListWidget = View.extend({
             // either: expanding a matched parent would repeat its matched
             // children.
             filter.q = regex;
-        } else {
-            filter.q = null;
+        } else if (this.columns & this.columnEnum.COLUMN_IGSN) {
+            // The expand control lives in the IGSN cell; without that column
+            // there would be no way down to the children, so stay flat.
             filter.topLevel = true;
             filter.childCount = true;
         }

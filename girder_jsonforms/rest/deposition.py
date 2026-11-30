@@ -195,7 +195,9 @@ class Deposition(Resource):
             query["igsn"] = igsn.upper()
         elif igsnPrefix is not None:
             query["igsn"] = re.compile(f"^{igsnPrefix}.*$")
-        elif q is not None:
+        elif q:
+            # Not ``is not None``: a client clearing its filter sends ``q=``,
+            # and three empty regexes match everything yet still cost a scan.
             query["$or"] = [
                 {"metadata.titles.title": {"$regex": q, "$options": "i"}},
                 {"igsn": {"$regex": q, "$options": "i"}},
@@ -240,16 +242,19 @@ class Deposition(Resource):
 
     @staticmethod
     def _top_level_clause(query, user, level):
-        """Match depositions that have no parent ``user`` can see at ``level``.
+        """Match depositions matching ``query`` whose parent this listing omits.
 
-        A plain ``parentId: None`` would lose every child whose parent is
-        gone (deleting a deposition leaves its children) or is not visible at
-        this level -- e.g. a child the user created, and so owns, under a
-        parent they can only write -- since it would only ever be reachable by
-        expanding a parent that is never listed.
+        That is a parent that does not exist (only drafts can be deleted, but
+        deleting one leaves its children), that ``user`` cannot see at
+        ``level`` -- e.g. a child the user created, and so owns, under a
+        parent they can only write -- or that does not match ``query`` itself.
+        A plain ``parentId: None`` would leave all of those unreachable, since
+        they could only be found by expanding a parent that is never listed.
 
         Resolved up front with two indexed queries rather than a $lookup per
         candidate, which on a few thousand depositions cost ~0.35s per page.
+        On production data (Nov 2026) the pair takes 10-25ms, and the ``$in``
+        list is bounded by the number of distinct parents, not children.
         """
         model = DepositionModel()
         parent_ids = [
@@ -264,7 +269,7 @@ class Deposition(Resource):
         visible = {
             parent["_id"]
             for parent in model.findWithPermissions(
-                query={"_id": {"$in": parent_ids}},
+                query={"$and": [query, {"_id": {"$in": parent_ids}}]},
                 user=user,
                 level=level,
                 fields={"_id": 1},
