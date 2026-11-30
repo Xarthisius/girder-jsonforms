@@ -157,3 +157,91 @@ class TestSampleIdInTheListResponse:
 
         assertStatusOk(resp)
         assert [d["igsn"] for d in resp.json] == [batch["igsn"]]
+
+
+@pytest.mark.plugin("sample_tracker")
+@pytest.mark.plugin("wholetale")
+@pytest.mark.plugin("jsonforms")
+class TestBatchTreeListing:
+    """Paging through parents and expanding children one level at a time."""
+
+    def test_roots_only_leaves_out_the_children(self, server, admin, batch):
+        resp = lookup(server, admin, rootsOnly=True, limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [batch["igsn"]]
+
+    def test_parent_id_lists_its_direct_children(self, server, admin, batch):
+        resp = lookup(server, admin, parentId=batch["_id"], limit=0)
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [
+            f"{batch['igsn']}-001",
+            f"{batch['igsn']}-002",
+            f"{batch['igsn']}-003",
+        ]
+
+    def test_grandchildren_stay_under_their_own_parent(self, server, admin, batch):
+        child = DepositionModel().findOne({"igsn": f"{batch['igsn']}-002"})
+        resp = server.request(
+            path=f"/deposition/{child['_id']}/split",
+            method="POST",
+            user=admin,
+            params={"batch": 2},
+        )
+        assertStatusOk(resp)
+
+        children = lookup(server, admin, parentId=batch["_id"], childCount=True)
+        grandchildren = lookup(server, admin, parentId=child["_id"], limit=0)
+
+        assertStatusOk(children)
+        assert {d["igsn"]: d["childCount"] for d in children.json} == {
+            f"{batch['igsn']}-001": 0,
+            f"{batch['igsn']}-002": 2,
+            f"{batch['igsn']}-003": 0,
+        }
+        assertStatusOk(grandchildren)
+        assert [d["igsn"] for d in grandchildren.json] == [
+            f"{batch['igsn']}-002-001",
+            f"{batch['igsn']}-002-002",
+        ]
+
+    def test_child_count_is_opt_in(self, server, admin, batch):
+        plain = lookup(server, admin, igsn=batch["igsn"])
+        counted = lookup(server, admin, igsn=batch["igsn"], childCount=True)
+
+        assertStatusOk(plain)
+        assert "childCount" not in plain.json[0]
+        assertStatusOk(counted)
+        assert counted.json[0]["childCount"] == 3
+
+    def test_child_count_only_counts_readable_children(
+        self, server, admin, user, batch
+    ):
+        deposition = DepositionModel().load(batch["_id"], force=True)
+        DepositionModel().setUserAccess(deposition, user, AccessType.READ, save=True)
+
+        resp = lookup(server, user, igsn=batch["igsn"], childCount=True)
+
+        assertStatusOk(resp)
+        assert resp.json[0]["childCount"] == 0
+
+    def test_roots_only_and_parent_id_together_are_rejected(
+        self, server, admin, batch
+    ):
+        resp = lookup(server, admin, rootsOnly=True, parentId=batch["_id"])
+
+        assertStatus(resp, 400)
+        assert "not both" in resp.json["message"]
+
+    def test_a_malformed_parent_id_is_rejected(self, server, admin, batch):
+        resp = lookup(server, admin, parentId="nope")
+
+        assertStatus(resp, 400)
+        assert "Invalid parentId" in resp.json["message"]
+
+    def test_child_count_keeps_the_total_count_header(self, server, admin, batch):
+        resp = lookup(server, admin, rootsOnly=True, childCount=True, limit=1)
+
+        assertStatusOk(resp)
+        assert int(resp.headers["Girder-Total-Count"]) == 1

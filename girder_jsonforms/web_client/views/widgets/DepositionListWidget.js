@@ -10,9 +10,14 @@ const router = girder.router;
 const { defineFlags, formatDate, DATE_SECOND } = girder.misc;
 const eventStream = girder.utilities.eventStream;
 const { getCurrentUser } = girder.auth;
+const { restRequest } = girder.rest;
 const { SORT_ASC, SORT_DESC } = girder.constants;
 
 const { _, $ } = girder;
+
+// How many children an expanded deposition loads at a time. Batches of a few
+// hundred are common, so they are paged too rather than dumped at once.
+const CHILD_PAGE_SIZE = 50;
 
 var DepositionListWidget = View.extend({
     events: {
@@ -47,6 +52,14 @@ var DepositionListWidget = View.extend({
         'click input.g-deposition-checkbox-all': function (e) {
             e.stopPropagation();
         },
+        'click .g-deposition-expand': function (e) {
+            e.preventDefault();
+            this._toggleChildren($(e.currentTarget).closest('tr').attr('g-deposition-id'));
+        },
+        'click .g-deposition-more-children': function (e) {
+            e.preventDefault();
+            this._fetchChildren($(e.currentTarget).attr('g-parent-id'));
+        },
         'click .check-menu-dropdown a.g-depositions-list-link': function (e) {
             var widget = new LinkEntryToDepositionWidget({
                 el: $('#g-dialog-container'),
@@ -58,7 +71,11 @@ var DepositionListWidget = View.extend({
         },
         'change input.g-deposition-checkbox-all': function (e) {
             if ($(e.currentTarget).is(':checked')) {
-                this.collection.forEach((deposition) => { this.depositionCheckedStates[deposition.id] = true; });
+                this._visibleRows().forEach((row) => {
+                    if (row.deposition) {
+                        this.depositionCheckedStates[row.deposition.id] = true;
+                    }
+                });
             } else {
                 this.depositionCheckedStates = {};
             }
@@ -88,6 +105,9 @@ var DepositionListWidget = View.extend({
         this.showFilters = settings.showFilters;
         this.depositionCheckedStates = {};
         this.depositionHighlightStates = {};
+        // depositionId -> {children, total, open, loading}; survives
+        // re-renders, cleared whenever the top-level page changes.
+        this.expandedStates = {};
 
         this.pageSizes = [25, 50, 100, 250, 500, 1000];
         this.regexFilterRequest = null;
@@ -154,7 +174,106 @@ var DepositionListWidget = View.extend({
 
     _onDataChange: function () {
         this.depositionCheckedStates = {};
+        this.expandedStates = {};
         this._renderData();
+    },
+
+    /**
+     * The table as rendered: each top-level deposition followed, depth first,
+     * by the children of whichever rows are expanded, plus a "load more" row
+     * under any expansion that has not loaded all of its children yet.
+     */
+    _visibleRows: function () {
+        const rows = [];
+        const walk = (deposition, depth) => {
+            const state = this.expandedStates[deposition.id];
+            rows.push({
+                deposition,
+                depth,
+                childCount: deposition.get('childCount') || 0,
+                open: !!(state && state.open),
+                loading: !!(state && state.loading)
+            });
+            if (!state || !state.open) {
+                return;
+            }
+            state.children.forEach((child) => walk(child, depth + 1));
+            const remaining = state.total - state.children.length;
+            if (remaining > 0) {
+                rows.push({
+                    moreFor: deposition.id,
+                    depth: depth + 1,
+                    remaining,
+                    loading: state.loading
+                });
+            }
+        };
+        this.collection.forEach((deposition) => walk(deposition, 0));
+        return rows;
+    },
+
+    _toggleChildren: function (depositionId) {
+        const state = this.expandedStates[depositionId];
+        if (state) {
+            state.open = !state.open;
+            this._renderData();
+        } else {
+            this._fetchChildren(depositionId);
+        }
+    },
+
+    _findDeposition: function (depositionId) {
+        const row = _.find(this._visibleRows(), (r) => r.deposition && r.deposition.id === depositionId);
+        return row && row.deposition;
+    },
+
+    _fetchChildren: function (depositionId) {
+        const parent = this._findDeposition(depositionId);
+        if (!parent) {
+            return;
+        }
+        let state = this.expandedStates[depositionId];
+        if (!state) {
+            state = this.expandedStates[depositionId] = {
+                children: [],
+                total: parent.get('childCount') || 0,
+                open: true,
+                loading: false
+            };
+        }
+        if (state.loading) {
+            return;
+        }
+        state.loading = true;
+        this._renderData();
+
+        restRequest({
+            url: 'deposition',
+            data: {
+                parentId: depositionId,
+                childCount: true,
+                level: this.collection.level,
+                limit: CHILD_PAGE_SIZE,
+                offset: state.children.length,
+                sort: 'igsn',
+                sortdir: SORT_ASC
+            }
+        }).done((list) => {
+            // The page may have moved on while this was in flight.
+            if (this.expandedStates[depositionId] !== state) {
+                return;
+            }
+            state.children = state.children.concat(
+                list.map((attrs) => new this.collection.model(attrs)));
+            if (list.length < CHILD_PAGE_SIZE) {
+                // Fewer came back than were visible when the parent was
+                // listed, e.g. some were deleted since.
+                state.total = state.children.length;
+            }
+        }).always(() => {
+            state.loading = false;
+            this._renderData();
+        });
     },
 
     _renderData: function () {
@@ -173,8 +292,9 @@ var DepositionListWidget = View.extend({
         }
 
         if (this.currentView === 'list') {
+            const rows = this._visibleRows();
             this.$('.g-main-content').html(DepositionListTemplate({
-                depositions: this.collection.toArray(),
+                rows,
                 showHeader: this.showHeader,
                 columns: this.columns,
                 columnEnum: this.columnEnum,
@@ -185,7 +305,7 @@ var DepositionListWidget = View.extend({
                 depositionCheckedStates: this.depositionCheckedStates,
                 depositionHighlightStates: this.depositionHighlightStates,
                 anyDepositionChecked: _.find(this.depositionCheckedStates, (status) => status === true),
-                allDepositionChecked: this.collection.every((deposition) => this.depositionCheckedStates[deposition.id]),
+                allDepositionChecked: rows.every((row) => !row.deposition || this.depositionCheckedStates[row.deposition.id]),
             }));
         }
         this.setSortIcons();
@@ -216,11 +336,15 @@ var DepositionListWidget = View.extend({
             filter.userId = this.userId;
         }
         if (regex) {
+            // A search can be after any IGSN, child or not, so show matches
+            // flat rather than only the parents among them.
             filter.q = regex;
         } else {
             filter.q = null;
+            filter.rootsOnly = true;
         }
-        
+        filter.childCount = true;
+
         this.collection.params = filter;
 
         return this.collection.fetch({}, true);

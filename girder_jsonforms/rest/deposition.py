@@ -5,12 +5,15 @@ import urllib.parse
 
 import pymongo
 import requests
+from bson import ObjectId
+from bson.errors import InvalidId
 from girder.api import access
 from girder.api.describe import Description, autoDescribeRoute
 from girder.api.rest import (
     Resource,
     filtermodel,
     getApiUrl,
+    setResponseHeader,
 )
 from girder.constants import AccessType, SortDir, TokenScope
 from girder.exceptions import GirderException, RestException
@@ -79,7 +82,10 @@ class Deposition(Resource):
         .notes(
             "igsn and igsnPrefix answer different questions -- one record, or "
             "a record and every batch child under it -- so passing both is "
-            "rejected rather than resolved in favour of one."
+            "rejected rather than resolved in favour of one. rootsOnly and "
+            "parentId narrow any of the other filters to one level of the "
+            "batch tree, for clients that page through parents and expand "
+            "children on demand."
         )
         .param(
             "igsn",
@@ -116,11 +122,43 @@ class Deposition(Resource):
             default=AccessType.READ,
             enum=[AccessType.NONE, AccessType.READ, AccessType.WRITE, AccessType.ADMIN],
         )
+        .param(
+            "rootsOnly",
+            "Only list depositions that have no parent.",
+            required=False,
+            dataType="boolean",
+            default=False,
+        )
+        .param(
+            "parentId",
+            "Only list the direct children of this deposition.",
+            required=False,
+            dataType="string",
+        )
+        .param(
+            "childCount",
+            "Add childCount to every result: the number of its direct "
+            "children the user can see at the requested level.",
+            required=False,
+            dataType="boolean",
+            default=False,
+        )
         .pagingParams(defaultSort="igsn", defaultSortDir=SortDir.ASCENDING)
     )
-    @filtermodel(model="deposition", plugin="jsonforms")
+    @filtermodel(model="deposition", plugin="jsonforms", addFields={"childCount"})
     def list_deposition(
-        self, igsn, igsnPrefix, sampleId, q, level, limit, offset, sort
+        self,
+        igsn,
+        igsnPrefix,
+        sampleId,
+        q,
+        level,
+        rootsOnly,
+        parentId,
+        childCount,
+        limit,
+        offset,
+        sort,
     ):
         user = self.getCurrentUser()
         if igsn is not None and igsnPrefix is not None:
@@ -128,6 +166,13 @@ class Deposition(Resource):
                 "Pass igsn for one exact record or igsnPrefix for a prefix "
                 "match, not both."
             )
+        if rootsOnly and parentId is not None:
+            raise RestException("Pass rootsOnly or parentId, not both.")
+        if parentId is not None:
+            try:
+                parentId = ObjectId(parentId)
+            except InvalidId:
+                raise RestException(f"Invalid parentId: {parentId}")
         if sampleId is not None:
             try:
                 sample = Sample().load(
@@ -168,8 +213,12 @@ class Deposition(Resource):
                     }
                 },
             ]
+        if rootsOnly:
+            query["parentId"] = None
+        elif parentId is not None:
+            query["parentId"] = parentId
 
-        return DepositionModel().findWithPermissions(
+        cursor = DepositionModel().findWithPermissions(
             query=query,
             offset=offset,
             limit=limit,
@@ -185,6 +234,38 @@ class Deposition(Resource):
             },
             level=level,
         )
+        if not childCount:
+            return cursor
+        # filtermodel only sets the total-count header for a cursor, and the
+        # web client's page jump relies on it.
+        setResponseHeader("Girder-Total-Count", cursor.count())
+        depositions = list(cursor)
+        counts = self._child_counts([d["_id"] for d in depositions], user, level)
+        for deposition in depositions:
+            deposition["childCount"] = counts.get(deposition["_id"], 0)
+        return depositions
+
+    @staticmethod
+    def _child_counts(parent_ids, user, level):
+        """Count each parent's direct children visible to ``user`` at ``level``.
+
+        Children normally carry their parent's ACL, but nothing keeps the two
+        in step afterwards, so the count goes through the same permission
+        clauses a request for the children themselves would.
+        """
+        if not parent_ids:
+            return {}
+        model = DepositionModel()
+        match = {"parentId": {"$in": parent_ids}}
+        clauses = model.permissionClauses(user, level)
+        if clauses:
+            match = {"$and": [match, clauses]}
+        return {
+            row["_id"]: row["n"]
+            for row in model.collection.aggregate(
+                [{"$match": match}, {"$group": {"_id": "$parentId", "n": {"$sum": 1}}}]
+            )
+        }
 
     @access.public
     @autoDescribeRoute(Description("Get the settings for the depositions"))

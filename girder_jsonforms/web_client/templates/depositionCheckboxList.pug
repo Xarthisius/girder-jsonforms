@@ -40,22 +40,45 @@ table.g-depositions-list-table
               i.text-muted.icon-sort
 
   tbody
-    each deposition, index in depositions
-      - var title = deposition.get('metadata')['titles'][0]['title']
-      - var id = deposition.get("metadata")["alternateIdentifiers"].find((identifier) => identifier["alternateIdentifierType"].toLowerCase() === "local")
-      - id = id ? id["alternateIdentifier"] : ''
-      tr(g-deposition-id=deposition.id)
-        if columns & columnEnum.COLUMN_ACTION_CHECKBOX
-          td
-            input.g-deposition-checkbox(type="checkbox", checked=depositionCheckedStates[deposition.id])
-        if columns & columnEnum.COLUMN_IGSN
-          td
-            a(href=`#deposition/${deposition.id}`)= deposition.get('igsn')
-        if columns & columnEnum.COLUMN_TITLE
-          td= title
-        if columns & columnEnum.COLUMN_LOCAL_ID
-          td= id || ''
-        if columns & columnEnum.COLUMN_CREATED
-          td.g-deposition-created-cell= formatDate(deposition.get('created'), DATE_SECOND)
-        if columns & columnEnum.COLUMN_UPDATED
-          td.g-deposition-updated-cell= formatDate(deposition.get('updated'), DATE_SECOND)
+    each row in rows
+      - var indent = `padding-left: ${row.depth * 20}px`
+      if row.moreFor
+        tr.g-deposition-more-row
+          if columns & columnEnum.COLUMN_ACTION_CHECKBOX
+            td
+          td(colspan=6)
+            span.g-deposition-indent(style=indent)
+              if row.loading
+                i.icon-spin3.animate-spin
+                | Loading…
+              else
+                a.g-deposition-more-children(href="#", g-parent-id=row.moreFor)
+                  | Show more (#{row.remaining} remaining)
+      else
+        - var deposition = row.deposition
+        - var title = deposition.get('metadata')['titles'][0]['title']
+        - var id = deposition.get("metadata")["alternateIdentifiers"].find((identifier) => identifier["alternateIdentifierType"].toLowerCase() === "local")
+        - id = id ? id["alternateIdentifier"] : ''
+        tr(g-deposition-id=deposition.id, class=row.depth ? 'g-deposition-child-row' : '')
+          if columns & columnEnum.COLUMN_ACTION_CHECKBOX
+            td
+              input.g-deposition-checkbox(type="checkbox", checked=depositionCheckedStates[deposition.id])
+          if columns & columnEnum.COLUMN_IGSN
+            td
+              span.g-deposition-indent(style=indent)
+                if row.childCount
+                  a.g-deposition-expand(href="#", title=row.open ? 'Hide children' : 'Show children')
+                    i(class=row.open ? 'icon-down-dir' : 'icon-right-dir')
+                else
+                  span.g-deposition-expand-spacer
+                a(href=`#deposition/${deposition.id}`)= deposition.get('igsn')
+                if row.childCount
+                  span.g-deposition-child-count(title=`${row.childCount} child IGSNs`)= row.childCount
+          if columns & columnEnum.COLUMN_TITLE
+            td= title
+          if columns & columnEnum.COLUMN_LOCAL_ID
+            td= id || ''
+          if columns & columnEnum.COLUMN_CREATED
+            td.g-deposition-created-cell= formatDate(deposition.get('created'), DATE_SECOND)
+          if columns & columnEnum.COLUMN_UPDATED
+            td.g-deposition-updated-cell= formatDate(deposition.get('updated'), DATE_SECOND)

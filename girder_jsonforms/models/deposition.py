@@ -158,7 +158,7 @@ class Deposition(AccessControlledModel):
                 "serviceError",
             ),
         )
-        self.ensureIndices([("igsn", {"unique": True})])
+        self.ensureIndices([("igsn", {"unique": True}), "parentId"])
         events.bind("model.entry.save", "jsonforms", self.register_deposition)
         events.bind("model.entry.save.created", "jsonforms", self.updateRelations)
         self.schema_validator = SchemaValidator(
