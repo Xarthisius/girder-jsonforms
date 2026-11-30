@@ -1337,7 +1337,7 @@ wheels = [
 
 [[package]]
 name = "girder"
-version = "5.0.18"
+version = "5.0.24"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bcrypt" },
@@ -1367,14 +1367,14 @@ dependencies = [
     { name = "websockets", version = "16.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "websockets", version = "17.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fb/27/97b2fce2ff8c1efb136d267b5c732f9d182d22508621aa9f040db28d2b71/girder-5.0.18.tar.gz", hash = "sha256:7f984c5a05ef48a9659eb164075af29e9db0124589a5be277a94e6b7e0fc49b1", size = 4396457, upload-time = "2026-09-15T13:37:57.73Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/9b/1264b225474a1f0727e1d04aad365f8ce40d6d8ee9267e70a8e20fc559c2/girder-5.0.24.tar.gz", hash = "sha256:2db25947949b8e3adbd2c545b7c9690708fcd6d668c609d23cfd8e971d271c80", size = 5318264, upload-time = "2026-11-24T20:36:35.766Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/de/d0/124ad9a1820953552c89e3a88a12fa713b6ebd5270ab9088ebcba42f40d9/girder-5.0.18-py3-none-any.whl", hash = "sha256:8f756ecaaf446192e3e112214731e2ed2a6992fb537ade56ae833252156f269c", size = 3509755, upload-time = "2026-09-15T13:37:55.953Z" },
+    { url = "https://files.pythonhosted.org/packages/20/df/20c30cc32ea928bf24e28f5b6826c77c16d7ff5f55c1e743d7daeee41356/girder-5.0.24-py3-none-any.whl", hash = "sha256:876bb3ce850e740e122015dbd33d55984533e5307911d5bce2bd37fe1e2c00d8", size = 4542949, upload-time = "2026-11-24T20:36:33.751Z" },
 ]
 
 [[package]]
 name = "girder-client"
-version = "5.0.18"
+version = "5.0.24"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -1382,21 +1382,21 @@ dependencies = [
     { name = "requests" },
     { name = "requests-toolbelt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/29/e9/d4674667ee0d4b892c8acc2866414c6b33905787509b5771e6a232a975f1/girder_client-5.0.18.tar.gz", hash = "sha256:76d51066fb897fecc5268d815561f9fc63c03b869c07641cd0e2cc17e7d6b904", size = 26185, upload-time = "2026-09-15T13:43:04.093Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/52/77aa3503ec07b0285192d90ee9dee2e34297063393349af3ae3ca21e257a/girder_client-5.0.24.tar.gz", hash = "sha256:34baf1bfae947018f003681a6c40a233f20a9661eaa013958da04730a8793f46", size = 26303, upload-time = "2026-11-24T20:41:08.279Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/64/05/f1a272ac852292a88e1b895a2007b8088396164a01db1e0d93742dcdacf3/girder_client-5.0.18-py3-none-any.whl", hash = "sha256:20c33f8a041dda22c8c1fba8cb573eabec71951e46a7ea53912e6cd449a295ee", size = 25948, upload-time = "2026-09-15T13:43:02.849Z" },
+    { url = "https://files.pythonhosted.org/packages/14/54/fac67be4e889fe8f3efc8e74a349e3c238bd53f021e8047b455ac961fb40/girder_client-5.0.24-py3-none-any.whl", hash = "sha256:84473c7481ad6b05eea5a0e5c57410fdc796bbd3993032ac3a85dc55ea028d9a", size = 26081, upload-time = "2026-11-24T20:41:06.971Z" },
 ]
 
 [[package]]
 name = "girder-jobs"
-version = "5.0.18"
+version = "5.0.24"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "girder" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4b/d7/75adb6f88109a6edb053ece6133640bc86ba512946ad2fda21a39cb90b83/girder_jobs-5.0.18.tar.gz", hash = "sha256:2dd4007c2308bed8cde698c0a8162555bd67ceac072e93d95da3a456271eccb8", size = 206938, upload-time = "2026-09-15T13:40:28.974Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/12/42/5afd17889a0f1c1ca056436fc5bee31a4f9023c7970939d3b5869cf84111/girder_jobs-5.0.24.tar.gz", hash = "sha256:e60c31037d7140fd3247420da612599f4e56407c558a33068ed2e50bcbeb6e99", size = 213874, upload-time = "2026-11-24T20:38:40.866Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/34/63/7f5a5ead22cb259601c8297d2583b35e03e5d9ea13d32cb3522c560edb34/girder_jobs-5.0.18-py3-none-any.whl", hash = "sha256:e8e493a9b5d8fa0d40b68d638bb53c3a04a341834e6b9dd1590685cef386dd53", size = 202940, upload-time = "2026-09-15T13:40:27.842Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/f1/092591c8cf2ebab67fbaa10e0b333a95dbded1d8ea6e5d4ed8cb99a76f93/girder_jobs-5.0.24-py3-none-any.whl", hash = "sha256:3b8b3d195907963e9dde85c4940064b7caf45e4214049fe2ca75baa0aed55e98", size = 209514, upload-time = "2026-11-24T20:38:39.269Z" },
 ]
 
 [[package]]
@@ -1428,12 +1428,12 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "girder", specifier = ">=5.0.18" },
-    { name = "girder-jobs", specifier = ">=5.0.18" },
-    { name = "girder-oauth", specifier = ">=5.0.18" },
+    { name = "girder", specifier = ">=5.0.24" },
+    { name = "girder-jobs", specifier = ">=5.0.24" },
+    { name = "girder-oauth", specifier = ">=5.0.24" },
     { name = "girder-sample-tracker", specifier = ">=2.0.0" },
     { name = "girder-wholetale", specifier = ">=2.0.13" },
-    { name = "girder-worker", specifier = ">=5.0.18" },
+    { name = "girder-worker", specifier = ">=5.0.24" },
     { name = "jsondiff" },
     { name = "openpyxl" },
     { name = "pandas" },
@@ -1451,29 +1451,29 @@ dev = [
 
 [[package]]
 name = "girder-oauth"
-version = "5.0.18"
+version = "5.0.24"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "girder" },
     { name = "msal" },
     { name = "pyjwt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8d/72/0ea727067fb838a4ad3f6e60508b47d526dbe82c972126ab47a4beeab097/girder_oauth-5.0.18.tar.gz", hash = "sha256:38b29d1d0f91636ceae875a73b4b61c1834973769c2681c2d352e1ae554c27a8", size = 25652, upload-time = "2026-09-15T13:40:57.87Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/11/0b/be7e4f7e17b5433f333a295beea2af2408712435f63bdeab9769a99e5832/girder_oauth-5.0.24.tar.gz", hash = "sha256:9bb97fc49791e12417f2628c63f631914664e67a96912c605e0b9c070d29db6e", size = 26275, upload-time = "2026-11-24T20:39:12.73Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ff/ea/a90b9ee7777bd1899da43eaff9e2cea163916abe9e0a930c9ca01fc34e30/girder_oauth-5.0.18-py3-none-any.whl", hash = "sha256:cbae4cbf3a33c3d600588df73d8d21de2c0844ab50373f857aae3851e2e01a15", size = 24777, upload-time = "2026-09-15T13:40:56.686Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/36/4e4bb96fdcbb85d5fc4ffd855ee2a516f8cadcc37cc2ce2dc59a63bd72fa/girder_oauth-5.0.24-py3-none-any.whl", hash = "sha256:e19a55513ea34bd55969b719a692eb8104ab8f01ac3230c2b6b12215b21b3738", size = 24793, upload-time = "2026-11-24T20:39:11.503Z" },
 ]
 
 [[package]]
 name = "girder-plugin-worker"
-version = "5.0.18"
+version = "5.0.24"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "girder" },
     { name = "girder-jobs" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/82/aa/ca81c97d08d022d71eb709e84c2a04836ad7f1858d185f747c76ad517394/girder_plugin_worker-5.0.18.tar.gz", hash = "sha256:2401195dfe41abaa0616b70b476bc00f13e9d1f0a6c2d078d2656083591dc676", size = 11353, upload-time = "2026-09-15T13:42:39.782Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a6/11/dd5641865d3168aed8a4d770e37d883bfcb8c4cd755c9c010088b0cf5e81/girder_plugin_worker-5.0.24.tar.gz", hash = "sha256:f5e06c182c322da87a1869af187f72fde91839fe3134f6df829f4bbcfe74c6ca", size = 11357, upload-time = "2026-11-24T20:40:45.55Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/94/75a538ee9d915032405d506e365f2ea7b5a06a59ace46f68248be4637d9c/girder_plugin_worker-5.0.18-py3-none-any.whl", hash = "sha256:9c8fd296f8e35e1255dc0aa922875a11909a1fdd487371a35d5ba26d6c47bf83", size = 12313, upload-time = "2026-09-15T13:42:38.987Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/91/7d54d1058112d93becea3e7367312f56a77a13d72a450a58e7ed995a11b2/girder_plugin_worker-5.0.24-py3-none-any.whl", hash = "sha256:d73f9732fed23af0f6d15bfc03608d07ba33dc2d02b4e65c890e7614191a3e5f", size = 12315, upload-time = "2026-11-24T20:40:44.774Z" },
 ]
 
 [[package]]
@@ -1533,7 +1533,7 @@ wheels = [
 
 [[package]]
 name = "girder-worker"
-version = "5.0.18"
+version = "5.0.24"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "celery" },
@@ -1541,6 +1541,7 @@ dependencies = [
     { name = "girder-client" },
     { name = "jinja2" },
     { name = "jsonpickle" },
+    { name = "packaging" },
     { name = "pymongo" },
     { name = "pyyaml" },
     { name = "requests" },
@@ -1549,9 +1550,9 @@ dependencies = [
     { name = "stevedore", version = "5.9.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d3/46/347d28a1f2aff4fd38ab1fda2be80f0081370a66b650e9d6011e277f67cb/girder_worker-5.0.18.tar.gz", hash = "sha256:8bf3829e13c7f86d95766d57f57521eb8dc183e84d5f57d1e2ee295fc4381375", size = 45055, upload-time = "2026-09-15T13:43:16.242Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/38/07/351f298178f9f1a49b12b088bbf86d02cb87dd7a8e01ba0553e261550e1b/girder_worker-5.0.24.tar.gz", hash = "sha256:54b687c6019be3c7cef288ba1a5ece44eac3c8f1961c5fb9a783d3e0d09d09c4", size = 45569, upload-time = "2026-11-24T20:41:19.849Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ce/79/91a88ca281e53fafbb184a732422a404d5f3637016ff41b2f5514a449dc8/girder_worker-5.0.18-py3-none-any.whl", hash = "sha256:2063fe1f30b0624e81864624b0f49de0de65663cd23b22fc3ad1254b445c3853", size = 61204, upload-time = "2026-09-15T13:43:15.184Z" },
+    { url = "https://files.pythonhosted.org/packages/73/81/8f1fd7f9e88bb898a3273ee83b4534833229ca1f0601177b1437b2ebe524/girder_worker-5.0.24-py3-none-any.whl", hash = "sha256:13bd090d1ab23656d0467ed4f74d3ea4e9be58cb5dd173f71ab87c73b5783c14", size = 61682, upload-time = "2026-11-24T20:41:18.772Z" },
 ]
 
 [[package]]
@@ -3535,7 +3536,7 @@ wheels = [
 
 [[package]]
 name = "pytest-girder"
-version = "5.0.18"
+version = "5.0.24"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "girder" },
@@ -3544,9 +3545,9 @@ dependencies = [
     { name = "pytest" },
     { name = "pytest-cov" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e5/9c/7c50fa6e56189fbface3bde4ee62ed382445d251094fdde81e878768aa75/pytest_girder-5.0.18.tar.gz", hash = "sha256:39b72b7e3f1f144b7b26306d492ee8acfb0a9b1549876f137eb68f61fafd4b9b", size = 15309, upload-time = "2026-09-15T13:42:51.85Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/06/f2/04e32485b18839b50a3e809f05e7c3a5ab8c4cbc6b773b9d29e631cc953c/pytest_girder-5.0.24.tar.gz", hash = "sha256:dcc27bfe3c3e420e60c48ded67a55c99e8f18e8700646f118dd4d17ee8408d38", size = 15656, upload-time = "2026-11-24T20:40:56.978Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0c/9e/ab5647c8285071ee43c333fa33320378ec7840f0b71055760c83255c2ecf/pytest_girder-5.0.18-py3-none-any.whl", hash = "sha256:6223ade4bf05a1f76c65afeecd2733024a7965b1e988521253bfe0a97596f64a", size = 16513, upload-time = "2026-09-15T13:42:50.86Z" },
+    { url = "https://files.pythonhosted.org/packages/31/54/14322124677d641eade7dae089a17b157ad03d98dd968e9213ee5e8ce392/pytest_girder-5.0.24-py3-none-any.whl", hash = "sha256:56bf01995a0e4164c2af305cd551a90d3c44c692a54dcb99543ffe34591ed79c", size = 16875, upload-time = "2026-11-24T20:40:55.488Z" },
 ]
 
 [[package]]

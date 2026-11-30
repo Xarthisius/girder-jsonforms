@@ -239,17 +239,7 @@ class Deposition(Resource):
         return depositions
 
     @staticmethod
-    def _permitted(query, user, level):
-        """``query`` restricted to what ``user`` can see at ``level``.
-
-        The same match findWithPermissions applies, for the aggregations
-        below: in girder 5.0.x findWithPermissions takes no pipeline.
-        """
-        clauses = DepositionModel().permissionClauses(user, level)
-        return {"$and": [query, clauses]} if clauses else query
-
-    @classmethod
-    def _top_level_clause(cls, query, user, level):
+    def _top_level_clause(query, user, level):
         """Match depositions that have no parent ``user`` can see at ``level``.
 
         A plain ``parentId: None`` would lose every child whose parent is
@@ -262,12 +252,15 @@ class Deposition(Resource):
         candidate, which on a few thousand depositions cost ~0.35s per page.
         """
         model = DepositionModel()
-        parent_ids = model.collection.distinct(
-            "parentId",
-            cls._permitted(
-                {"$and": [query, {"parentId": {"$ne": None}}]}, user, level
-            ),
-        )
+        parent_ids = [
+            row["_id"]
+            for row in model.findWithPermissions(
+                query={"$and": [query, {"parentId": {"$ne": None}}]},
+                user=user,
+                level=level,
+                pipeline=[{"$group": {"_id": "$parentId"}}],
+            )
+        ]
         visible = {
             parent["_id"]
             for parent in model.findWithPermissions(
@@ -280,26 +273,22 @@ class Deposition(Resource):
         hidden = [pid for pid in parent_ids if pid not in visible]
         return {"$or": [{"parentId": None}, {"parentId": {"$in": hidden}}]}
 
-    @classmethod
-    def _child_counts(cls, parent_ids, user, level):
+    @staticmethod
+    def _child_counts(parent_ids, user, level):
         """Count each parent's direct children visible to ``user`` at ``level``.
 
-        Uses the same permission match as listing the children with parentId,
-        so a badge always agrees with what expanding returns.
+        Goes through findWithPermissions, as listing the children with
+        parentId does, so a badge always agrees with what expanding returns.
         """
         if not parent_ids:
             return {}
         return {
             row["_id"]: row["n"]
-            for row in DepositionModel().collection.aggregate(
-                [
-                    {
-                        "$match": cls._permitted(
-                            {"parentId": {"$in": parent_ids}}, user, level
-                        )
-                    },
-                    {"$group": {"_id": "$parentId", "n": {"$sum": 1}}},
-                ]
+            for row in DepositionModel().findWithPermissions(
+                query={"parentId": {"$in": parent_ids}},
+                user=user,
+                level=level,
+                pipeline=[{"$group": {"_id": "$parentId", "n": {"$sum": 1}}}],
             )
         }
 
