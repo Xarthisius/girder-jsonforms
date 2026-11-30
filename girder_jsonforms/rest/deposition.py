@@ -82,7 +82,7 @@ class Deposition(Resource):
         .notes(
             "igsn and igsnPrefix answer different questions -- one record, or "
             "a record and every batch child under it -- so passing both is "
-            "rejected rather than resolved in favour of one. rootsOnly and "
+            "rejected rather than resolved in favour of one. topLevel and "
             "parentId narrow any of the other filters to one level of the "
             "batch tree, for clients that page through parents and expand "
             "children on demand."
@@ -123,8 +123,11 @@ class Deposition(Resource):
             enum=[AccessType.NONE, AccessType.READ, AccessType.WRITE, AccessType.ADMIN],
         )
         .param(
-            "rootsOnly",
-            "Only list depositions that have no parent.",
+            "topLevel",
+            "Only list depositions with no parent the user can see at the "
+            "requested level: true roots, plus children whose parent was "
+            "deleted or is not shared with the user. Together with parentId "
+            "this reaches every deposition the user can see exactly once.",
             required=False,
             dataType="boolean",
             default=False,
@@ -153,7 +156,7 @@ class Deposition(Resource):
         sampleId,
         q,
         level,
-        rootsOnly,
+        topLevel,
         parentId,
         childCount,
         limit,
@@ -166,13 +169,15 @@ class Deposition(Resource):
                 "Pass igsn for one exact record or igsnPrefix for a prefix "
                 "match, not both."
             )
-        if rootsOnly and parentId is not None:
-            raise RestException("Pass rootsOnly or parentId, not both.")
+        if topLevel and parentId is not None:
+            raise RestException("Pass topLevel or parentId, not both.")
         if parentId is not None:
             try:
                 parentId = ObjectId(parentId)
             except InvalidId:
                 raise RestException(f"Invalid parentId: {parentId}")
+
+        query = {}
         if sampleId is not None:
             try:
                 sample = Sample().load(
@@ -183,20 +188,8 @@ class Deposition(Resource):
                 )
             except Exception:
                 return []
-            return DepositionModel().findWithPermissions(
-                query={"sampleId": sample["_id"]},
-                offset=offset,
-                limit=limit,
-                sort=sort,
-                user=user,
-                fields={
-                    "metadata.relatedIdentifiers": 0,
-                },  # Exclude ACLed fields
-                level=level,
-            )
-
-        query = {}
-        if igsn is not None:
+            query["sampleId"] = sample["_id"]
+        elif igsn is not None:
             # IGSNs are stored upper-case, and a scanner reads whatever is
             # printed on the label, so match on the normalized form.
             query["igsn"] = igsn.upper()
@@ -213,8 +206,8 @@ class Deposition(Resource):
                     }
                 },
             ]
-        if rootsOnly:
-            query["parentId"] = None
+        if topLevel:
+            query = {"$and": [query, self._top_level_clause(query, user, level)]}
         elif parentId is not None:
             query["parentId"] = parentId
 
@@ -223,7 +216,7 @@ class Deposition(Resource):
             offset=offset,
             limit=limit,
             sort=sort,
-            user=self.getCurrentUser(),
+            user=user,
             # sampleId is not excluded here: Deposition.filter() already nulls
             # it for a reader who cannot read the sample, and stripping it
             # only forced a second request out of every caller that needs the
@@ -246,24 +239,67 @@ class Deposition(Resource):
         return depositions
 
     @staticmethod
-    def _child_counts(parent_ids, user, level):
+    def _permitted(query, user, level):
+        """``query`` restricted to what ``user`` can see at ``level``.
+
+        The same match findWithPermissions applies, for the aggregations
+        below: in girder 5.0.x findWithPermissions takes no pipeline.
+        """
+        clauses = DepositionModel().permissionClauses(user, level)
+        return {"$and": [query, clauses]} if clauses else query
+
+    @classmethod
+    def _top_level_clause(cls, query, user, level):
+        """Match depositions that have no parent ``user`` can see at ``level``.
+
+        A plain ``parentId: None`` would lose every child whose parent is
+        gone (deleting a deposition leaves its children) or is not visible at
+        this level -- e.g. a child the user created, and so owns, under a
+        parent they can only write -- since it would only ever be reachable by
+        expanding a parent that is never listed.
+
+        Resolved up front with two indexed queries rather than a $lookup per
+        candidate, which on a few thousand depositions cost ~0.35s per page.
+        """
+        model = DepositionModel()
+        parent_ids = model.collection.distinct(
+            "parentId",
+            cls._permitted(
+                {"$and": [query, {"parentId": {"$ne": None}}]}, user, level
+            ),
+        )
+        visible = {
+            parent["_id"]
+            for parent in model.findWithPermissions(
+                query={"_id": {"$in": parent_ids}},
+                user=user,
+                level=level,
+                fields={"_id": 1},
+            )
+        }
+        hidden = [pid for pid in parent_ids if pid not in visible]
+        return {"$or": [{"parentId": None}, {"parentId": {"$in": hidden}}]}
+
+    @classmethod
+    def _child_counts(cls, parent_ids, user, level):
         """Count each parent's direct children visible to ``user`` at ``level``.
 
-        Children normally carry their parent's ACL, but nothing keeps the two
-        in step afterwards, so the count goes through the same permission
-        clauses a request for the children themselves would.
+        Uses the same permission match as listing the children with parentId,
+        so a badge always agrees with what expanding returns.
         """
         if not parent_ids:
             return {}
-        model = DepositionModel()
-        match = {"parentId": {"$in": parent_ids}}
-        clauses = model.permissionClauses(user, level)
-        if clauses:
-            match = {"$and": [match, clauses]}
         return {
             row["_id"]: row["n"]
-            for row in model.collection.aggregate(
-                [{"$match": match}, {"$group": {"_id": "$parentId", "n": {"$sum": 1}}}]
+            for row in DepositionModel().collection.aggregate(
+                [
+                    {
+                        "$match": cls._permitted(
+                            {"parentId": {"$in": parent_ids}}, user, level
+                        )
+                    },
+                    {"$group": {"_id": "$parentId", "n": {"$sum": 1}}},
+                ]
             )
         }
 

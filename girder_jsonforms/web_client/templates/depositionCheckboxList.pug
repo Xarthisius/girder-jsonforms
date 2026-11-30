@@ -40,13 +40,14 @@ table.g-depositions-list-table
               i.text-muted.icon-sort
 
   tbody
+    - var dataColumns = [columnEnum.COLUMN_IGSN, columnEnum.COLUMN_TITLE, columnEnum.COLUMN_LOCAL_ID, columnEnum.COLUMN_CREATED, columnEnum.COLUMN_UPDATED].filter((column) => columns & column).length
     each row in rows
       - var indent = `padding-left: ${row.depth * 20}px`
       if row.moreFor
         tr.g-deposition-more-row
           if columns & columnEnum.COLUMN_ACTION_CHECKBOX
             td
-          td(colspan=6)
+          td(colspan=dataColumns)
             span.g-deposition-indent(style=indent)
               if row.loading
                 i.icon-spin3.animate-spin

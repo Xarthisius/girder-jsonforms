@@ -70,12 +70,10 @@ var DepositionListWidget = View.extend({
             });
         },
         'change input.g-deposition-checkbox-all': function (e) {
+            // Only the page's own rows: an expanded parent can have hundreds
+            // of loaded children, and checking them is a separate decision.
             if ($(e.currentTarget).is(':checked')) {
-                this._visibleRows().forEach((row) => {
-                    if (row.deposition) {
-                        this.depositionCheckedStates[row.deposition.id] = true;
-                    }
-                });
+                this.collection.forEach((deposition) => { this.depositionCheckedStates[deposition.id] = true; });
             } else {
                 this.depositionCheckedStates = {};
             }
@@ -216,10 +214,26 @@ var DepositionListWidget = View.extend({
         const state = this.expandedStates[depositionId];
         if (state) {
             state.open = !state.open;
+            if (!state.open) {
+                // Whatever is hidden must not stay checked, or "Update
+                // relation" would act on rows the user can no longer see.
+                this._uncheckDescendants(depositionId);
+            }
             this._renderData();
         } else {
             this._fetchChildren(depositionId);
         }
+    },
+
+    _uncheckDescendants: function (depositionId) {
+        const state = this.expandedStates[depositionId];
+        if (!state) {
+            return;
+        }
+        state.children.forEach((child) => {
+            delete this.depositionCheckedStates[child.id];
+            this._uncheckDescendants(child.id);
+        });
     },
 
     _findDeposition: function (depositionId) {
@@ -258,18 +272,18 @@ var DepositionListWidget = View.extend({
                 sort: 'igsn',
                 sortdir: SORT_ASC
             }
-        }).done((list) => {
+        }).done((list, status, xhr) => {
             // The page may have moved on while this was in flight.
             if (this.expandedStates[depositionId] !== state) {
                 return;
             }
             state.children = state.children.concat(
                 list.map((attrs) => new this.collection.model(attrs)));
-            if (list.length < CHILD_PAGE_SIZE) {
-                // Fewer came back than were visible when the parent was
-                // listed, e.g. some were deleted since.
-                state.total = state.children.length;
-            }
+            // The parent's childCount is from when the page loaded; children
+            // may have been added or removed since, so trust the live total.
+            const total = parseInt(xhr.getResponseHeader('girder-total-count'), 10);
+            state.total = isNaN(total) ? state.children.length : total;
+            parent.set('childCount', state.total, {silent: true});
         }).always(() => {
             state.loading = false;
             this._renderData();
@@ -305,7 +319,7 @@ var DepositionListWidget = View.extend({
                 depositionCheckedStates: this.depositionCheckedStates,
                 depositionHighlightStates: this.depositionHighlightStates,
                 anyDepositionChecked: _.find(this.depositionCheckedStates, (status) => status === true),
-                allDepositionChecked: rows.every((row) => !row.deposition || this.depositionCheckedStates[row.deposition.id]),
+                allDepositionChecked: this.collection.every((deposition) => this.depositionCheckedStates[deposition.id]),
             }));
         }
         this.setSortIcons();
@@ -337,13 +351,15 @@ var DepositionListWidget = View.extend({
         }
         if (regex) {
             // A search can be after any IGSN, child or not, so show matches
-            // flat rather than only the parents among them.
+            // flat rather than only the parents among them. No childCount
+            // either: expanding a matched parent would repeat its matched
+            // children.
             filter.q = regex;
         } else {
             filter.q = null;
-            filter.rootsOnly = true;
+            filter.topLevel = true;
+            filter.childCount = true;
         }
-        filter.childCount = true;
 
         this.collection.params = filter;
 
