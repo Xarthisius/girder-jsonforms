@@ -133,7 +133,11 @@ var DepositionListWidget = View.extend({
             parentView: this
         });
 
-        this.listenTo(eventStream, 'g:eventStream.start', this._fetchWithFilter);
+        // Keep whatever is in the search box, or a reconnect would silently
+        // swap a search for the unfiltered list under the user's query.
+        this.listenTo(eventStream, 'g:eventStream.start', () => {
+            this._fetchWithFilter(this.$('.g-deposition-regex-field').val());
+        });
         this.render();
     },
 
