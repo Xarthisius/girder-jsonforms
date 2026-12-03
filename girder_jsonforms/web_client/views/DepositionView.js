@@ -550,6 +550,9 @@ var DepositionView = View.extend({
                 shape.setAttributeNS(null, "cx", data.pos[0]);
                 shape.setAttributeNS(null, "cy", data.pos[1]);
                 shape.setAttributeNS(null, "r", data.radius);
+            } else if (data.shape === "polygon") {
+                shape = document.createElementNS(svgNS, "polygon");
+                shape.setAttributeNS(null, "points", data.points.map((p) => p.join(",")).join(" "));
             }
 
             if (shape) {
