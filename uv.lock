@@ -1401,7 +1401,7 @@ wheels = [
 
 [[package]]
 name = "girder-jsonforms"
-version = "2.1.10"
+version = "2.1.11"
 source = { editable = "." }
 dependencies = [
     { name = "girder" },
