@@ -82,15 +82,15 @@ def sanitize_query(data):
     return data
 
 
-def validate_fields(data):
+def validate_fields(data, allowed=ALLOWED_FIELDS):
     if isinstance(data, dict):
         for k, v in data.items():
-            if not k.startswith("$") and k not in ALLOWED_FIELDS:
+            if not k.startswith("$") and k not in allowed:
                 raise ValueError(f"Unauthorized query field: {k}")
-            validate_fields(v)
+            validate_fields(v, allowed)
     elif isinstance(data, list):
         for item in data:
-            validate_fields(item)
+            validate_fields(item, allowed)
 
 
 def deterministic_sort(sort):
@@ -143,6 +143,11 @@ def _experiment_date_query(date_str, ignore_time=False):
 
 
 class BaseLabResource(Resource):
+    #: fields a ``filters`` query may name
+    allowed_fields = ALLOWED_FIELDS
+    #: list only items that carry an IGSN (AIMDL files always do)
+    require_igsn = True
+
     def __init__(self):
         super().__init__()
         self.route("GET", ("count",), self.count_datafiles)
@@ -594,15 +599,15 @@ class BaseLabResource(Resource):
 
         user = self.getCurrentUser()
         base_parent = self._get_base_parent(baseParentType, baseParentId, user)
-        q = {
-            "meta.igsn": {"$exists": True},
-        }
+        q = {}
+        if self.require_igsn:
+            q["meta.igsn"] = {"$exists": True}
         if dataType:
             q["meta.data_type"] = dataType
         filters = filters or {}
         try:
             filters = sanitize_query(filters)
-            validate_fields(filters)
+            validate_fields(filters, self.allowed_fields)
             # Coerce date strings with the same strict rules used when the
             # metadata was stored, so filters match the BSON datetimes.
             filters = coerce_dates(filters)

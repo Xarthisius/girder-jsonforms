@@ -38,6 +38,7 @@ from .models.entry import FormEntry as FormEntryModel
 from .models.form import Form as FormModel
 from .models.project import Project as ProjectModel
 from .rest.aimdl import AIMDL, IMQCAM, append_vega, item_save, propagate_to_projects
+from .rest.birdshot import BIRDSHOT
 from .rest.deposition import Deposition
 from .rest.entry import FormEntry
 from .rest.form import Form
@@ -476,6 +477,8 @@ class JSONFormsPlugin(GirderPlugin):
             info["apiRoot"].aimdl = AIMDL()
         elif main_project.lower() == "imqcam":
             info["apiRoot"].imqcam = IMQCAM()
+        # BIRDSHOT lives on the same instance as AIMDL, so it is not a main-project flavor
+        info["apiRoot"].birdshot = BIRDSHOT()
         info["apiRoot"].form = Form()
         info["apiRoot"].entry = FormEntry()
         info["apiRoot"].deposition = Deposition()
