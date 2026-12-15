@@ -99,7 +99,7 @@ class Project(Resource):
         self.route("PUT", (":id",), self.update_project)
         self.route("PUT", (":id", "samples"), self.update_project_samples)
 
-    @access.public
+    @access.public(scope=TokenScope.DATA_READ)
     @autoDescribeRoute(
         Description("List all projects.")
         .param(
@@ -110,19 +110,31 @@ class Project(Resource):
             default=AccessType.READ,
             enum=[AccessType.NONE, AccessType.READ, AccessType.WRITE, AccessType.ADMIN],
         )
+        .param(
+            "samples",
+            "Comma-separated IGSNs. Only list projects holding any of them, "
+            "directly or through a batch ancestor: a project listing "
+            "ABCDEF00001 holds ABCDEF00001-002.",
+            required=False,
+            dataType="string",
+        )
         .pagingParams(defaultSort="name", defaultSortDir=SortDir.ASCENDING)
     )
     @filtermodel(model="project", plugin="jsonforms")
-    def list_project(self, level, limit, offset, sort):
+    def list_project(self, level, samples, limit, offset, sort):
         """
         List all projects.
         """
         user = self.getCurrentUser()
+        query = {}
+        if samples is not None:
+            igsns = [s.strip().upper() for s in samples.split(",") if s.strip()]
+            query = ProjectModel.sample_query(igsns)
         return ProjectModel().findWithPermissions(
-            query={}, offset=offset, limit=limit, sort=sort, user=user, level=level
+            query=query, offset=offset, limit=limit, sort=sort, user=user, level=level
         )
 
-    @access.public
+    @access.public(scope=TokenScope.DATA_READ)
     @autoDescribeRoute(
         Description("Get a single project").modelParam(
             "id",

@@ -8,7 +8,10 @@ import json
 
 import pytest
 from bson import ObjectId
-from girder.constants import AccessType
+from girder.constants import AccessType, TokenScope
+from girder.models.folder import Folder
+from girder.models.item import Item
+from girder.models.token import Token
 from pytest_girder.assertions import assertStatus, assertStatusOk
 
 from ..models.deposition import Deposition as DepositionModel
@@ -313,3 +316,81 @@ class TestBatchTreeListing:
         ]
         assertStatusOk(children)
         assert children.json == []
+
+
+@pytest.mark.plugin("sample_tracker")
+@pytest.mark.plugin("wholetale")
+@pytest.mark.plugin("jsonforms")
+class TestNarrowScopedTokens:
+    """What an MCP client gets with a ``core.data.read`` token, not a session.
+
+    A public endpoint with no ``scope=`` treats such a token as anonymous, so
+    without one a private record the user can read silently goes missing.
+    """
+
+    @pytest.fixture
+    def readable(self, admin, user, batch):
+        deposition = DepositionModel().load(batch["_id"], force=True)
+        assert not deposition.get("public")
+        DepositionModel().setUserAccess(deposition, user, AccessType.READ, save=True)
+        return deposition
+
+    @staticmethod
+    def token(user, scope):
+        return Token().createToken(user, days=1, scope=[scope])
+
+    def test_the_list_sees_a_private_deposition(self, server, user, readable):
+        resp = server.request(
+            path="/deposition",
+            params={"igsn": readable["igsn"]},
+            token=self.token(user, TokenScope.DATA_READ),
+        )
+
+        assertStatusOk(resp)
+        assert [d["igsn"] for d in resp.json] == [readable["igsn"]]
+
+    def test_a_token_without_data_read_is_still_anonymous(
+        self, server, user, readable
+    ):
+        resp = server.request(
+            path="/deposition",
+            params={"igsn": readable["igsn"]},
+            token=self.token(user, TokenScope.USER_INFO_READ),
+        )
+
+        assertStatusOk(resp)
+        assert resp.json == []
+
+    def test_get_and_assets_accept_it(self, server, user, readable):
+        token = self.token(user, TokenScope.DATA_READ)
+
+        record = server.request(path=f"/deposition/{readable['_id']}", token=token)
+        assets = server.request(
+            path=f"/deposition/{readable['_id']}/assets", token=token
+        )
+
+        assertStatusOk(record)
+        assert record.json["igsn"] == readable["igsn"]
+        assertStatusOk(assets)
+
+    def test_item_query_finds_the_samples_data(self, server, user, readable):
+        folder = Folder().createFolder(user, "data", parentType="user", creator=user)
+        item = Item().createItem("scan.tif", user, folder)
+        # Straight to Mongo: setMetadata's save hook propagates IGSN-tagged
+        # items into AIMDL, whose collection this module does not create.
+        Item().collection.update_one(
+            {"_id": item["_id"]}, {"$set": {"meta.igsn": f"{readable['igsn']}-001"}}
+        )
+
+        resp = server.request(
+            path="/item/query",
+            params={
+                "query": json.dumps(
+                    {"meta.igsn": {"$regex": f"^{readable['igsn']}"}}
+                )
+            },
+            token=self.token(user, TokenScope.DATA_READ),
+        )
+
+        assertStatusOk(resp)
+        assert [i["name"] for i in resp.json] == ["scan.tif"]

@@ -453,15 +453,26 @@ class Project(AccessControlledModel):
         return project
 
     def use_sample(self, igsn):
-        igsns = []
-        stem = ""
-        for part in igsn.split("-"):
-            stem += part
-            igsns.append(stem)
-            stem += "-"
         return self.find(
-            query={"samples": {"$in": igsns}}, fields={"_id": 1, "projectId": 1}
+            query=self.sample_query([igsn]), fields={"_id": 1, "projectId": 1}
         )
+
+    @staticmethod
+    def sample_query(igsns):
+        """Build a query matching projects that hold any of the given IGSNs.
+
+        The inverse of ``igsn_query``: a project holds "JHABOX00001-001-002"
+        if it lists that IGSN or one of its batch ancestors, "JHABOX00001-001"
+        or "JHABOX00001".
+        """
+        ancestors = []
+        for igsn in igsns:
+            stem = ""
+            for part in igsn.split("-"):
+                stem += part
+                ancestors.append(stem)
+                stem += "-"
+        return {"samples": {"$in": ancestors}}
 
     @staticmethod
     def igsn_query(igsns):
