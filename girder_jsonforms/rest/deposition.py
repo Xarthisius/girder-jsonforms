@@ -76,7 +76,7 @@ class Deposition(Resource):
         self.route("PUT", (":id", "task"), self.submit_deposition_task)
         self.route("POST", (":id", "split"), self.create_child_deposition)
 
-    @access.public
+    @access.public(scope=TokenScope.DATA_READ)
     @autoDescribeRoute(
         Description("List all depositions.")
         .notes(
@@ -309,7 +309,7 @@ class Deposition(Resource):
             "igsn_materials": vocabularies["materials"],
         }
 
-    @access.public
+    @access.public(scope=TokenScope.DATA_READ)
     @autoDescribeRoute(
         Description("Get a single deposition").modelParam(
             "id",
@@ -770,7 +770,7 @@ class Deposition(Resource):
 
         DepositionModel().remove(deposition)
 
-    @access.public
+    @access.public(scope=TokenScope.DATA_READ)
     @autoDescribeRoute(
         Description("Get the assets folder associated with a deposition").modelParam(
             "id",

@@ -365,7 +365,7 @@ def _search_collection_by_name(self, event):
     )
 
 
-@access.user
+@access.user(scope=TokenScope.DATA_READ)
 @autoDescribeRoute(
     Description("Search items using mongo query syntax.")
     .jsonParam("query", "The MongoDB query to apply.", requireObject=True)
